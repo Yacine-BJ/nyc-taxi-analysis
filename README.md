@@ -1,81 +1,57 @@
-Project Overview
+# NYC Taxi Analysis
 
-This section focuses on understanding the NYC taxi trip dataset using PySpark. The dataset contains millions of records, including operational ride information and financial data. The EDA was designed to uncover anomalies, assess data quality, and compute high-level insights for subsequent KPI calculations.
+<img src="docs/assets/banner.svg" alt="NYC Taxi Analysis: trip records checked, cleaned and analysed with PySpark" width="100%">
 
-1. Data Exploration
+A PySpark notebook that explores New York yellow taxi trips from January 2025, finds the records that can't be real, and keeps 3.29 million clean trips for analysis.
 
-Schema inspection: Verified all column types (timestamps, numerical, categorical) and identified missing or null values.
+## How it works
 
-Data completeness: Checked for missing or null values in key columns such as pickup_datetime, dropoff_datetime, trip_distance, and total_amount.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg">
+  <img src="docs/assets/architecture-light.svg" alt="Trip records are explored, inspected and filtered into a clean dataset" width="100%">
+</picture>
 
-Basic descriptive statistics:
+- **Explore:** measures revenue by vendor, weekday and zone, then revenue per mile and per minute.
+- **Inspect:** follows up odd results, using window functions to find the longest and shortest trip of each vendor.
+- **Filter:** adds trip duration and average speed, then removes the trips that break one of the rules below.
 
-trip_distance: min, max, average
+## What was wrong in the data
 
-trip_duration_seconds: min, max, mean
+| Problem | Example from the notebook |
+|---|---|
+| Trips that end before they start | A duration of about -36 days |
+| Trips that last for days | 94 hours for 6.55 miles |
+| Impossible speeds | 18.78 miles in one second |
+| Negative or zero totals | A total of -$36.45 |
+| Missing durations | Every trip from vendor 7 |
 
-total_amount and fare_amount: distribution and anomalies
+## Cleaning rules
 
-2. Anomaly Detection
+| Field | Kept |
+|---|---|
+| Total amount | Above $0 |
+| Duration | 1 minute to 4 hours |
+| Distance | Above 0 miles |
+| Average speed | 2 to 100 mph |
 
-During EDA, several inconsistencies were observed:
+3,294,938 trips pass every rule. The fastest one left averages 99.4 mph.
 
-Negative and zero total_amount
+## Quick start
 
-Indicative of refunds, cancellations, or ledger adjustments.
+You need Jupyter with PySpark.
 
-Not operational trips; excluded from operational KPIs.
+1. Download the January 2025 yellow taxi file from the [TLC trip record page](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page).
+2. In `analysis.ipynb`, change the path in `spark.read.parquet(...)` to your copy.
+3. Run all the cells.
 
-Invalid or extreme trip durations
+## Project layout
 
-Negative durations and trips lasting multiple days were detected.
+```text
+analysis.ipynb   exploration, checks and cleaning
+docs/assets/     images for this page
+```
 
-Physical impossibilities highlighted the need for duration filtering.
+## Limits
 
-Unrealistic trips
-
-1-second trips with long distances or unusually high fares.
-
-Revealed data recording issues, system clock misalignment, or post-processing artifacts.
-
-Physical inconsistencies
-
-Average speed calculations revealed impossible values (> 60,000 mph).
-
-Used as a criterion for filtering out corrupted trips.
-
-Duplicate or conflicting records
-
-Multiple rows with the same pickup timestamp but opposite financial totals, confirming financial adjustments.
-
-3. Data Cleaning Insights
-
-Created derived columns:
-
-trip_duration_seconds = dropoff_timestamp - pickup_timestamp
-
-avg_speed_mph = trip_distance / (trip_duration_seconds / 3600)
-
-Defined filtering rules to prepare a KPI-ready dataset:
-
-Remove negative or zero fares (total_amount > 0)
-
-Keep realistic trip durations (60 ≤ trip_duration_seconds ≤ 14400)
-
-Remove trips with zero or negative distance (trip_distance > 0)
-
-Filter out unrealistic average speeds (2 ≤ avg_speed_mph ≤ 100)
-
-4. Key Observations
-
-Data contains a mixture of operational rides and financial adjustment records.
-
-Many anomalies are systematic, such as refunds and ledger corrections.
-
-A domain-driven cleaning approach is required before calculating KPIs like:
-
-Revenue per vendor
-
-Revenue per mile / minute
-
-Trip efficiency metrics
+- The revenue figures in the notebook were calculated before cleaning. They haven't been recalculated on the clean trips.
+- The notebook covers one month of data.
